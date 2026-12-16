@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Indovina la funzione</title>
+<meta name="claude:search" content="Gioco da proiettare in classe tipo Indovina chi con dodici funzioni, ciascuna data solo tramite il grafico. La classe fa domande sì o no e tocca le carte da escludere.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#14302b;--grid:#d5e2de;--line:#c2410c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10201d;--card:#183029;--ink:#e8f3ef;--grid:#2d4b43;--line:#ffb454}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10201d;--card:#183029;--ink:#e8f3ef;--grid:#2d4b43;--line:#ffb454}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:1.6rem}
+button{font:inherit;color:inherit;background:var(--card);border:2px solid var(--grid);border-radius:8px;cursor:pointer;padding:8px 12px}
+button:focus-visible{outline:3px solid var(--line)}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:14px 0}
+#board svg{width:100%;height:auto;display:block}
+#board span{display:block;font:italic 1.25rem/1.4 Georgia,serif;padding-top:4px;white-space:pre-wrap}
+#board .out{opacity:.18}
+ol{columns:2 260px;line-height:1.8;font-size:1.15rem}
+</style>
+</head>
+<body>
+<header>
+<h1>Indovina la funzione</h1>
+<div>Domande fatte: <b id="n">0</b> <button id="add">Conta una domanda</button> <button id="reset">Nuova partita</button></div>
+</header>
+<p>Un alunno sceglie in segreto una funzione. La classe fa domande da sì o no e tocca le carte da escludere. Il codominio di partenza è sempre ℝ.</p>
+<main id="board"></main>
+<ol>
+<li>Il dominio è tutto ℝ?</li><li>È pari?</li><li>È dispari?</li><li>Passa per l’origine?</li><li>È crescente in tutto il dominio?</li><li>Assume valori negativi?</li><li>Ha almeno un asintoto?</li><li>È formata da rette o semirette?</li><li>È iniettiva?</li><li>È suriettiva?</li><li>È biunivoca?</li><li>È definita a tratti?</li><li>Il grafico ha dei salti?</li>
+</ol>
+<script>
+const I=99,F=[
+[['x+2',-I,-2,0,0],['4−x²',-2,2,1,1],['x−2',2,I,0,0]],
+[['x+2',-I,-1,0,0],['x³',-1,1,1,1],['x−2',1,I,0,0]],
+[['x',-I,-1,0,1],['−x',-1,1,0,0],['x',1,I,1,0]],
+[['x−1',-I,0,0,0],['x²+1',0,I,1,0]],
+[['−x−2',-4,-2,1,0],['4−x²',-2,2,1,1],['x−2',2,4,0,1]],
+[['x+4',-4,-1,1,0],['−3x',-1,1,1,1],['x−4',1,4,0,1]],
+[['(x+2)²',-4,0,1,0],['−(x−2)²',0,4,1,1]],
+[['2',-4,-2,1,0],['−x',-2,2,1,1],['−2',2,4,0,1]],
+[['1/(x²−1)',-I,-1,0,0],['1/(x²−1)',-1,1,0,0],['1/(x²−1)',1,I,0,0]],
+[['x/(x²−1)',-I,-1,0,0],['x/(x²−1)',-1,1,0,0],['x/(x²−1)',1,I,0,0]],
+[['x+3',-I,-1,0,0],['1/(1−x²)',-1,1,0,0],['3−x',1,I,0,0]],
+[['1/(x+1)',-I,-1,0,0],['x²',-1,1,0,0],['1/(x−1)',1,I,0,0]]];
+const board=document.getElementById('board'),n=document.getElementById('n');
+let grid='';
+for(let i=-5;i<=5;i++){const p=100+i*20;grid+=`M${p} 0V200M0 ${p}H200`}
+const fn=e=>Function('x','return '+e.replace(/−/g,'-').replace(/(\d)x/g,'$1*x').replace(/\(x([+-]2)\)²/g,'((x$1)**2)').replace(/x²/g,'(x**2)').replace(/x³/g,'(x**3)').replace(/^-\(\(/,'-1*(('));
+const label=([e,a,b,l,r])=>e+'  se '+(a===-I?'x '+(r?'≤ ':'< ')+b:b===I?'x '+(l?'≥ ':'> ')+a:a+(l?' ≤ ':' < ')+'x'+(r?' ≤ ':' < ')+b).replace(/-/g,'−');
+for(const P of F){
+  let d='',dots=[];
+  for(const [e,a,b,l,r] of P){
+    const f=fn(e),lo=Math.max(a,-5),hi=Math.min(b,5);let pen='M';
+    for(let i=0;i<=600;i++){
+      const x=lo+(hi-lo)*(i+(i===0?.001:0)-(i===600?.001:0))/600,y=f(x);
+      if(!isFinite(y)||Math.abs(y)>7){pen='M';continue}
+      d+=pen+(100+x*20).toFixed(1)+' '+(100-y*20).toFixed(1);pen='L';
+    }
+    for(const [x,c] of [[a,l],[b,r]]){const y=f(x);if(Math.abs(x)<I&&Math.abs(y)<=5)dots.push([x,y,c])}
+  }
+  dots.sort((p,q)=>p[2]-q[2]);
+  const t=document.createElement('button');
+  t.setAttribute('aria-pressed','false');
+  t.innerHTML=`<svg viewBox="0 0 200 200" aria-hidden="true"><path d="${grid}" stroke="var(--grid)" fill="none"/><path d="M100 0V200M0 100H200" stroke="currentColor" stroke-width="1.5"/><path d="${d}" stroke="var(--line)" stroke-width="3" fill="none"/>${dots.map(([x,y,c])=>`<circle cx="${100+x*20}" cy="${100-y*20}" r="4.5" stroke="var(--line)" stroke-width="2" fill="${c?'var(--line)':'var(--card)'}"/>`).join('')}</svg><span>Grafico ${board.children.length+1}</span>`;
+  t.onclick=()=>t.setAttribute('aria-pressed',t.classList.toggle('out'));
+  board.append(t);
+}
+document.getElementById('add').onclick=()=>n.textContent=+n.textContent+1;
+document.getElementById('reset').onclick=()=>{n.textContent=0;for(const b of board.children){b.classList.remove('out');b.setAttribute('aria-pressed','false')}};
+</script>
+</body>
+</html>
